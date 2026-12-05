@@ -23,7 +23,12 @@ end_date = st.sidebar.date_input("End Date", pd.to_datetime("today"))
 # -----------------------------
 @st.cache_data
 def load_data(ticker, start, end):
-    data = yf.download(ticker, start=start, end=end)
+    data = yf.download(ticker, start=start, end=end, auto_adjust=True, progress=False)
+    # Newer yfinance returns two-level columns (e.g. "Close" / "AAPL").
+    # Flatten them so data["Close"] is a single column again.
+    if isinstance(data.columns, pd.MultiIndex):
+        data.columns = data.columns.get_level_values(0)
+    data = data.loc[:, ~data.columns.duplicated()]
     data.dropna(inplace=True)
     return data
 
@@ -45,7 +50,7 @@ st.dataframe(data.tail())
 st.subheader("📉 Closing Price Chart")
 fig = go.Figure()
 fig.add_trace(go.Scatter(x=data.index, y=data["Close"], name="Close Price"))
-st.plotly_chart(fig, use_container_width=True)
+st.plotly_chart(fig, width="stretch")
 
 # -----------------------------
 # Moving Averages
@@ -58,7 +63,7 @@ fig_ma = go.Figure()
 fig_ma.add_trace(go.Scatter(x=data.index, y=data["Close"], name="Close"))
 fig_ma.add_trace(go.Scatter(x=data.index, y=data["MA20"], name="MA 20", line=dict(color='orange')))
 fig_ma.add_trace(go.Scatter(x=data.index, y=data["MA50"], name="MA 50", line=dict(color='green')))
-st.plotly_chart(fig_ma, use_container_width=True)
+st.plotly_chart(fig_ma, width="stretch")
 
 # -----------------------------
 # Technical Indicators
@@ -93,7 +98,7 @@ st.write("**MACD (Moving Average Convergence Divergence)**")
 fig_macd = go.Figure()
 fig_macd.add_trace(go.Scatter(x=data.index, y=data["MACD"], name="MACD"))
 fig_macd.add_trace(go.Scatter(x=data.index, y=data["Signal"], name="Signal", line=dict(dash="dot")))
-st.plotly_chart(fig_macd, use_container_width=True)
+st.plotly_chart(fig_macd, width="stretch")
 
 # Plot Bollinger Bands
 st.write("**Bollinger Bands**")
@@ -101,7 +106,7 @@ fig_bb = go.Figure()
 fig_bb.add_trace(go.Scatter(x=data.index, y=data["Close"], name="Close"))
 fig_bb.add_trace(go.Scatter(x=data.index, y=data["BB_Upper"], name="Upper Band", line=dict(color='red')))
 fig_bb.add_trace(go.Scatter(x=data.index, y=data["BB_Lower"], name="Lower Band", line=dict(color='blue')))
-st.plotly_chart(fig_bb, use_container_width=True)
+st.plotly_chart(fig_bb, width="stretch")
 
 # -----------------------------
 # Volatility Modeling (GARCH)
@@ -116,7 +121,7 @@ else:
     result = model.fit(disp='off')
     forecast = result.forecast(horizon=5)
     st.write("Forecasted Variance (next 5 days):")
-    st.dataframe(forecast.variance[-1:])
+    st.dataframe(forecast.variance.iloc[-1:])
 
 # -----------------------------
 # Value at Risk (VaR)
